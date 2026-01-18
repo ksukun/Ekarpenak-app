@@ -1,0 +1,228 @@
+
+
+<!DOCTYPE html>
+<html lang="eu">
+<head>
+ <meta charset="UTF-8">
+ <title>Ekarpenen Erregistroa</title>
+ <style>
+  body {
+  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+  background-color: #f4f6f8;
+  margin: 0;
+  padding: 0;
+  }
+  .contenedor {
+  max-width: 900px;
+  margin: 40px auto;
+  background: #ffffff;
+  padding: 30px;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  }
+  h2 {
+  margin-top: 0;
+  text-align: center;
+  color: #333;
+  }
+  form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
+  }
+  form label {
+  display: flex;
+  flex-direction: column;
+  font-weight: 600;
+  color: #444;
+  }
+  form input,
+  form select {
+  margin-top: 6px;
+  padding: 10px;
+  font-size: 14px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  }
+  form input:focus,
+  form select:focus {
+  outline: none;
+  border-color: #0078d4;
+  }
+  .fila-completa {
+  grid-column: 1 / -1;
+  }
+  .botones {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 15px;
+  }
+  button {
+  padding: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  background-color: #0078d4;
+  color: #ffffff;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  }
+  button.secundario {
+  background-color: #555;
+  }
+  button:hover {
+  opacity: 0.9;
+  }
+  table {
+  width: 100%;
+  border-collapse: collapse;
+  }
+  thead {
+  background-color: #0078d4;
+  color: #ffffff;
+  }
+  th, td {
+  padding: 12px;
+  text-align: left;
+  }
+  tbody tr:nth-child(even) {
+  background-color: #f2f2f2;
+  }
+  tbody tr:hover {
+  background-color: #e9f3ff;
+  }
+  @media (max-width: 600px) {
+  form {
+   grid-template-columns: 1fr;
+  }
+  .botones {
+   flex-direction: column;
+  }
+  }
+ </style>
+</head>
+<body>
+
+<div class="contenedor">
+ <h2>Ekarpenen Erregistroa</h2>
+
+ <form id="dataForm">
+  <label>
+  Ikastetxearen izena
+  <input type="text" id="centro" required>
+  </label>
+
+  <label>
+  Landu beharreko gaia
+  <select id="tema" required>
+   <option value="">Aukeratu</option>
+   <option value="A">A</option>
+   <option value="B">B</option>
+   <option value="C">C</option>
+  </select>
+  </label>
+
+  <label class="fila-completa">
+  Ekarpena esaldi batean
+  <input type="text" id="aportacion" required>
+  </label>
+
+  <div class="botones">
+  <button type="submit">Ilara gehitu</button>
+  <button type="button" class="secundario" id="exportarCSV">CSV-ra esportatu</button>
+  </div>
+ </form>
+
+ <table>
+  <thead>
+  <tr>
+   <th>Ikastetxearen izena</th>
+   <th>Gaia</th>
+   <th>Ekarpena</th>
+  </tr>
+  </thead>
+  <tbody id="tablaDatos"></tbody>
+ </table>
+</div>
+
+<!-- SCRIPT DE FIREBASE -->
+<script type="module">
+ // Importar Firebase
+ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+ import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+ // 🔴 PEGA AQUÍ TU CONFIGURACIÓN DE FIREBASE
+ const firebaseConfig = {
+ apiKey: "AIzaSyAPN8bf29vJYoOMP147S1MNZCKgQxKaauA",
+ authDomain: "pkp2-f9a56.firebaseapp.com",
+ projectId: "pkp2-f9a56",
+ storageBucket: "pkp2-f9a56.firebasestorage.app",
+ messagingSenderId: "501741853787",
+ appId: "1:501741853787:web:c42be88cae407cbac0b37e"
+};
+
+ const app = initializeApp(firebaseConfig);
+ const db = getFirestore(app);
+
+ const form = document.getElementById("dataForm");
+ const tabla = document.getElementById("tablaDatos");
+ const centroInput = document.getElementById("centro");
+ const temaInput = document.getElementById("tema");
+ const aportacionInput = document.getElementById("aportacion");
+
+ // Escuchar cambios en tiempo real
+ onSnapshot(collection(db, "ekarpenak"), (snapshot) => {
+ tabla.innerHTML = "";
+ snapshot.forEach((doc) => {
+ const d = doc.data();
+ const fila = document.createElement("tr");
+ fila.innerHTML = `
+  <td>${d.centro}</td>
+  <td>${d.tema}</td>
+  <td>${d.aportacion}</td>
+ `;
+ tabla.appendChild(fila);
+ });
+ });
+
+ // Enviar datos a Firebase
+ form.addEventListener("submit", async (e) => {
+ e.preventDefault();
+ await addDoc(collection(db, "ekarpenak"), {
+ centro: centroInput.value,
+ tema: temaInput.value,
+ aportacion: aportacionInput.value
+ });
+ form.reset();
+ });
+
+ // Exportar CSV local
+ document.getElementById("exportarCSV").addEventListener("click", () => {
+ const filas = document.querySelectorAll("table tr");
+ let csv = [];
+ filas.forEach(fila => {
+ const columnas = fila.querySelectorAll("th, td");
+ let datosFila = [];
+ columnas.forEach(col => {
+  let texto = col.innerText.replace(/"/g, '""');
+  datosFila.push(`"${texto}"`);
+ });
+ csv.push(datosFila.join(","));
+ });
+ const contenidoCSV = csv.join("
+
+");
+ const blob = new Blob([contenidoCSV], { type: "text/csv;charset=utf-8;" });
+ const url = URL.createObjectURL(blob);
+ const enlace = document.createElement("a");
+ enlace.href = url;
+ enlace.download = "ekarpenak.csv";
+ document.body.appendChild(enlace);
+ enlace.click();
+ document.body.removeChild(enlace);
+ });
+</script>
+
+</body>
+</html>
